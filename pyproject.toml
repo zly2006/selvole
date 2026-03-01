@@ -1,0 +1,11 @@
+[project]
+name = "selvole"
+version = "0.1.0"
+description = "Telegram AI Code Assistant Bot - Automatic code modification for zhihu-plus-plus"
+requires-python = ">=3.13"
+dependencies = [
+    "aiofiles>=25.1.0",
+    "claude-agent-sdk>=0.1.44",
+    "python-dotenv>=1.2.1",
+    "python-telegram-bot[socks]>=22.6",
+]
