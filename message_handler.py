@@ -135,7 +135,11 @@ class MessageHandler:
                 await self.context.bot.send_document(
                     chat_id=self.update.effective_chat.id,
                     document=f,
-                    filename=file_path.name
+                    filename=file_path.name,
+                    read_timeout=30,
+                    write_timeout=30,
+                    connect_timeout=3,
+                    pool_timeout=3,
                 )
             
             logger.info(f"✅ 文件上传成功")

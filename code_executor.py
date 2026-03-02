@@ -173,7 +173,7 @@ adb pull /sdcard/screenshot2.png /tmp/screenshot2.png
                 options=ClaudeAgentOptions(
                     model=self.model,
                     cwd=str(repo_path),  # Convert Path to string
-                    allowed_tools=["Read", "Edit", "Glob", "Execute"],  # Fixed typo
+                    allowed_tools=["Read", "Edit", "Glob", "Execute", "WebFetch", "Bash"],  # Fixed typo
                 )
             )
             
