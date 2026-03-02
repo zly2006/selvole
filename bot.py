@@ -1,4 +1,5 @@
 """Main Telegram bot with command handlers"""
+
 from telegram import Update
 from telegram.ext import Application, CommandHandler, ContextTypes
 from config import TELEGRAM_BOT_TOKEN
@@ -13,11 +14,11 @@ import asyncio
 
 async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handle /start command"""
-    
+
     # 检测是群组还是私聊
     chat_type = update.effective_chat.type
-    is_group = chat_type in ['group', 'supergroup']
-    
+    is_group = chat_type in ["group", "supergroup"]
+
     message = """👋 欢迎使用 Telegram AI Code Assistant！
 
 🎯 功能说明：
@@ -41,89 +42,83 @@ async def start_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 5️⃣ 使用Gradle编译APK
 6️⃣ 上传APK给你测试
 """
-    
+
     if is_group:
         message += "\n🔰 群组模式：所有进度更新将在本群中显示\n"
-    
+
     message += "\n祝你使用愉快！🚀"
-    
-    await context.bot.send_message(
-        chat_id=update.effective_chat.id,
-        text=message
-    )
+
+    await context.bot.send_message(chat_id=update.effective_chat.id, text=message)
 
 
 async def aitask_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """Handle /aitask command"""
-    
+
     try:
         # 检测是群组还是私聊
         chat_type = update.effective_chat.type
-        is_group = chat_type in ['group', 'supergroup']
+        is_group = chat_type in ["group", "supergroup"]
         chat_name = update.effective_chat.title if is_group else "私聊"
-        
+
         # Extract and validate prompt
         user_input = update.message.text
         prompt = extract_prompt_from_command(user_input)
-        
+
         is_valid, validation_result = validate_prompt(prompt)
-        
+
         if not is_valid:
             await context.bot.send_message(
-                chat_id=update.effective_chat.id,
-                text=validation_result
+                chat_id=update.effective_chat.id, text=validation_result
             )
             return
-        
+
         # Initialize handlers
         username = update.effective_user.username or f"user_{update.effective_user.id}"
         ws_manager = WorkspaceManager(username)
         msg_handler = MessageHandler(update, context)
-        
+
         # 发送初始状态（包含群组或私聊信息）
         location_info = f"📍 位置: {chat_name}" if is_group else ""
         await msg_handler.send_progress(
             f"⏳ 正在处理任务...\n👤 用户: @{username}\n{location_info}".strip()
         )
-        
+
         # Step 1: Ensure repository
         await msg_handler.send_progress("📥 第1步: 克隆/更新项目...")
         repo_ready = await ws_manager.ensure_repo()
-        
+
         if not repo_ready:
-            await msg_handler.send_message(
-                "❌ 项目克隆失败，请检查网络连接或磁盘空间"
-            )
+            await msg_handler.send_message("❌ 项目克隆失败，请检查网络连接或磁盘空间")
             return
-        
+
         await msg_handler.send_progress("✅ 项目准备完成")
-        
+
         # Step 2: Get project structure
         logger.info("📊 获取项目结构...")
         structure = await ws_manager.get_project_structure()
-        
+
         # Step 3: Execute code modification
         await msg_handler.send_progress("🤖 第2步: AI分析并生成代码修改...")
         executor = CodeExecutor()
-        
+
         execution_success, execution_msg = await executor.execute_task(
             user_prompt=prompt,
             repo_path=ws_manager.repo_path,
             msg_handler=msg_handler,
-            username=username
+            username=username,
         )
-        
+
         if not execution_success:
             await msg_handler.send_message(f"❌ 代码执行失败: {execution_msg}")
             return
-        
+
         await msg_handler.send_progress("✅ 代码修改完成")
-        
+
         # Step 4: Build APK
         await msg_handler.send_progress("🔨 第3步: 编译APK (需要10-15分钟)...")
         builder = BuildManager(ws_manager.repo_path)
         build_success, build_result = await builder.build_apk("liteDebug")
-        
+
         if not build_success:
             error_msg = f"""❌ APK编译失败
 
@@ -138,13 +133,14 @@ async def aitask_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 建议：检查控制台日志或联系开发者"""
             await msg_handler.send_message(error_msg)
             return
-        
+
         # Step 5: Send APK
         await msg_handler.send_progress("📤 第4步: 上传APK...")
         apk_path = build_result
         from pathlib import Path
+
         upload_success = await msg_handler.send_file(Path(apk_path))
-        
+
         if upload_success:
             summary = f"""✅ 任务完成！
 
@@ -158,9 +154,9 @@ async def aitask_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 2. 在Android设备上安装（可能需要允许未知来源）
 3. 测试新增功能
 4. 给我反馈"""
-            
+
             await msg_handler.send_message(summary)
-        
+
     except Exception as e:
         logger.error(f"❌ 命令处理异常: {e}")
         msg_handler = MessageHandler(context)
@@ -201,36 +197,33 @@ Q: 我的需求没有实现？
 A: 尝试提供更详细的描述，包括具体的UI位置、交互方式等
 
 需要更多帮助请联系开发者"""
-    
-    await context.bot.send_message(
-        chat_id=update.effective_chat.id,
-        text=help_text
-    )
+
+    await context.bot.send_message(chat_id=update.effective_chat.id, text=help_text)
 
 
 async def main():
     """Start the bot"""
     logger.info("🤖 启动Telegram Bot...")
-    
+
     # Create application
     application = Application.builder().token(TELEGRAM_BOT_TOKEN).build()
-    
+
     # Add command handlers
     application.add_handler(CommandHandler("start", start_command))
     application.add_handler(CommandHandler("help", help_command))
     application.add_handler(CommandHandler("aitask", aitask_command))
-    
+
     logger.info("✅ Bot命令已注册")
-    
+
     # Start polling (blocking call)
     logger.info("🚀 开始轮询消息...")
     async with application:
         await application.start()
-        await application.updater.start_polling(allowed_updates=["message", "edited_message"])
+        await application.updater.start_polling(
+            allowed_updates=["message", "edited_message"]
+        )
         try:
-            await asyncio.sleep(float('inf'))
+            await asyncio.sleep(float("inf"))
         finally:
             await application.updater.stop()
             await application.stop()
-
-

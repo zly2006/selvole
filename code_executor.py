@@ -1,9 +1,18 @@
 """Code execution with Claude Agent SDK"""
+
 import json
 from typing import Optional
 
-from claude_agent_sdk import query, ClaudeAgentOptions, ResultMessage, AssistantMessage, TextBlock, ThinkingBlock, \
-    ToolUseBlock, SystemMessage
+from claude_agent_sdk import (
+    query,
+    ClaudeAgentOptions,
+    ResultMessage,
+    AssistantMessage,
+    TextBlock,
+    ThinkingBlock,
+    ToolUseBlock,
+    SystemMessage,
+)
 from config import CLAUDE_MODEL
 from logger_config import logger
 from message_handler import MessageHandler
@@ -11,10 +20,10 @@ from message_handler import MessageHandler
 
 class CodeExecutor:
     """Execute code modifications using Claude Agent SDK"""
-    
+
     def __init__(self):
         self.model = CLAUDE_MODEL
-    
+
     async def execute_task(
         self,
         user_prompt: str,
@@ -24,18 +33,18 @@ class CodeExecutor:
     ) -> tuple[bool, str]:
         """
         Execute code modification task using Claude Agent SDK.
-        
+
         Args:
             user_prompt: User's requirement
             project_structure: Project structure for context
             repo_path: Path to repository
-            
+
         Returns:
             (success, result_message)
         """
         try:
             logger.info(f"🤖 启动Claude Agent执行任务...")
-            
+
             # Build the full prompt with context
             full_prompt = f"""你是一个代码修改专家。使用文件操作工具来完成以下任务，用户可能犯错，如果你觉得用户错了，请停下来纠正：
 
@@ -160,58 +169,84 @@ adb pull /sdcard/screenshot2.png /tmp/screenshot2.png
 - 执行脚本来测试修改
 
 逐步完成任务，并在每个关键步骤后验证你的修改。"""
-            
+
             result_messages = []
             final_response = ""
-            
+
             # Run the agent
             logger.info(f"📡 使用模型: {self.model}")
-            
+
             # Create the async iterator for agent execution
             agent_stream = query(
                 prompt=full_prompt,
                 options=ClaudeAgentOptions(
                     model=self.model,
                     cwd=str(repo_path),  # Convert Path to string
-                    allowed_tools=["Read", "Edit", "Glob", "Execute", "WebFetch", "Bash"],  # Fixed typo
-                )
+                    allowed_tools=[
+                        "Read",
+                        "Edit",
+                        "Glob",
+                        "Execute",
+                        "WebFetch",
+                        "Bash",
+                    ],  # Fixed typo
+                ),
             )
-            
+
             # Process each message from the agent
             status_msg_id = None  # 追踪状态消息ID用于编辑
-            
+
             async for message in agent_stream:
                 if isinstance(message, AssistantMessage):
                     for block in message.content:
                         if isinstance(block, TextBlock):
-                            print(f'{self.model} {username}:', block.text)  # Claude's reasoning
+                            print(
+                                f"{self.model} {username}:", block.text
+                            )  # Claude's reasoning
                             if msg_handler:
                                 # 发送新消息显示Claude的回复
-                                await msg_handler.send_message(f"💬 {self.model}:\n{block.text}")
+                                await msg_handler.send_message(
+                                    f"💬 {self.model}:\n{block.text}"
+                                )
                         elif isinstance(block, ThinkingBlock):
-                            print(f'{self.model} {username} is thinking:', block.thinking)
+                            print(
+                                f"{self.model} {username} is thinking:", block.thinking
+                            )
                         elif isinstance(block, ToolUseBlock):
-                            print(f'{self.model} {username} is using tool:', block.name, block.input)
+                            print(
+                                f"{self.model} {username} is using tool:",
+                                block.name,
+                                block.input,
+                            )
                         elif isinstance(block, ResultMessage):
-                            print(f'{self.model} {username} got result:', block.subtype, block.result)
+                            print(
+                                f"{self.model} {username} got result:",
+                                block.subtype,
+                                block.result,
+                            )
                             if msg_handler:
                                 result_msg = f"✅ 完成: {block.subtype}"
                                 if status_msg_id:
-                                    await msg_handler.edit_message(status_msg_id, result_msg)
+                                    await msg_handler.edit_message(
+                                        status_msg_id, result_msg
+                                    )
                                 else:
-                                    status_msg_id = await msg_handler.send_message(result_msg)
+                                    status_msg_id = await msg_handler.send_message(
+                                        result_msg
+                                    )
                             final_response += f"✅ 任务完成: {block.subtype}\n"
                 elif isinstance(message, ResultMessage):
                     print(f"Done: {message.subtype}")  # Final result
                 elif isinstance(message, SystemMessage):
                     print(f"System: {json.dumps(message.data)}")  # System messages
                 result_messages.append(message)
-            
+
             logger.info(f"✅ Agent任务完成")
             return True, f"✅ 代码修改执行成功！\n\n{final_response}"
 
         except Exception as e:
             logger.error(f"❌ Agent执行失败: {e}")
             import traceback
+
             traceback.print_exc()
             return False, f"❌ 执行失败: {str(e)}"

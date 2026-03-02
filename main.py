@@ -2,6 +2,7 @@
 Telegram AI Code Assistant - Main Entry Point
 帮助用户通过自然语言对 zhihu-plus-plus 进行自动化代码修改
 """
+
 import sys
 import asyncio
 from bot import main as bot_main
@@ -13,7 +14,7 @@ def main():
     logger.info("=" * 60)
     logger.info("Telegram AI Code Assistant - Starting")
     logger.info("=" * 60)
-    
+
     try:
         asyncio.run(bot_main())
     except KeyboardInterrupt:
